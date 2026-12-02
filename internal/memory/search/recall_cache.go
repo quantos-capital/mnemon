@@ -1,6 +1,9 @@
 package search
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/mnemon-dev/mnemon/internal/memory/embed"
 	"github.com/mnemon-dev/mnemon/internal/memory/model"
 	"github.com/mnemon-dev/mnemon/internal/memory/store"
@@ -35,11 +38,7 @@ func newRecallCache(db *store.DB, all []*model.Insight, queryVec []float64, weig
 // filtered snapshot. Unfiltered recall keeps its existing behavior.
 func (c *recallCache) scopeToSnapshot() {
 	c.scoped = true
-	for id := range c.similarities {
-		if c.insights[id] == nil {
-			delete(c.similarities, id)
-		}
-	}
+	maps.DeleteFunc(c.similarities, func(id string, _ float64) bool { return c.insights[id] == nil })
 }
 
 // transitionsFor keeps the complete intent-ranked neighborhood, as upstream
@@ -55,13 +54,7 @@ func (c *recallCache) transitionsFor(id string) ([]recallTransition, error) {
 	}
 	transitions := rankRecallTransitions(id, edges, c.weights, c.similarities)
 	if c.scoped {
-		inScope := transitions[:0]
-		for _, transition := range transitions {
-			if c.insights[transition.id] != nil {
-				inScope = append(inScope, transition)
-			}
-		}
-		transitions = inScope
+		transitions = slices.DeleteFunc(transitions, func(t recallTransition) bool { return c.insights[t.id] == nil })
 	}
 	c.transitions[id] = transitions // Retain empty neighborhoods too.
 	return transitions, nil
