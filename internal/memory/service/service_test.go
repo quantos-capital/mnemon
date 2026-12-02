@@ -27,7 +27,7 @@ func TestNativeServiceParityAndExternalWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	all, _ := db.GetAllActiveInsights()
-	want, err := search.IntentAwareRecallFrom(db, all, "Redis", nil, graph.ExtractEntitiesIndexed("Redis", store.KnownEntities(all)), 10, nil)
+	want, err := search.IntentAwareRecallFrom(db, all, "Redis", nil, graph.ExtractEntitiesIndexed("Redis", store.KnownEntities(all)), 10, nil, search.RecallFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

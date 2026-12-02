@@ -14,6 +14,7 @@ type recallCache struct {
 	transitions  map[string][]recallTransition
 	weights      IntentWeights
 	similarities map[string]float64
+	scoped       bool
 }
 
 func newRecallCache(db *store.DB, all []*model.Insight, queryVec []float64, weights IntentWeights) *recallCache {
@@ -30,6 +31,17 @@ func newRecallCache(db *store.DB, all []*model.Insight, queryVec []float64, weig
 	return c
 }
 
+// scopeToSnapshot keeps vector anchors and graph traversal inside the
+// filtered snapshot. Unfiltered recall keeps its existing behavior.
+func (c *recallCache) scopeToSnapshot() {
+	c.scoped = true
+	for id := range c.similarities {
+		if c.insights[id] == nil {
+			delete(c.similarities, id)
+		}
+	}
+}
+
 // transitionsFor keeps the complete intent-ranked neighborhood, as upstream
 // requires before applying the per-anchor visit budget. Query and intent are
 // fixed for this cache, so both ordering and deltas can be reused across anchors.
@@ -42,6 +54,15 @@ func (c *recallCache) transitionsFor(id string) ([]recallTransition, error) {
 		return nil, err // Failed reads may be retried by another anchor.
 	}
 	transitions := rankRecallTransitions(id, edges, c.weights, c.similarities)
+	if c.scoped {
+		inScope := transitions[:0]
+		for _, transition := range transitions {
+			if c.insights[transition.id] != nil {
+				inScope = append(inScope, transition)
+			}
+		}
+		transitions = inScope
+	}
 	c.transitions[id] = transitions // Retain empty neighborhoods too.
 	return transitions, nil
 }
