@@ -308,14 +308,24 @@ func captureStdout(t *testing.T, fn func()) string {
 	os.Stdout = w
 	defer func() { os.Stdout = oldStdout }()
 
+	// Drain while fn writes: a Windows pipe buffer is a few KB, so a larger
+	// write blocks until it is read.
+	var data []byte
+	var readErr error
+	done := make(chan struct{})
+	go func() {
+		data, readErr = io.ReadAll(r)
+		close(done)
+	}()
+
 	fn()
 
 	if err := w.Close(); err != nil {
 		t.Fatalf("close stdout writer: %v", err)
 	}
-	data, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatalf("read stdout: %v", err)
+	<-done
+	if readErr != nil {
+		t.Fatalf("read stdout: %v", readErr)
 	}
 	return string(data)
 }
