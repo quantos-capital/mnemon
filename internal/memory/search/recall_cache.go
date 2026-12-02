@@ -1,6 +1,9 @@
 package search
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/mnemon-dev/mnemon/internal/memory/embed"
 	"github.com/mnemon-dev/mnemon/internal/memory/model"
 	"github.com/mnemon-dev/mnemon/internal/memory/store"
@@ -14,6 +17,7 @@ type recallCache struct {
 	transitions  map[string][]recallTransition
 	weights      IntentWeights
 	similarities map[string]float64
+	scoped       bool
 }
 
 func newRecallCache(db *store.DB, all []*model.Insight, queryVec []float64, weights IntentWeights) *recallCache {
@@ -30,6 +34,13 @@ func newRecallCache(db *store.DB, all []*model.Insight, queryVec []float64, weig
 	return c
 }
 
+// scopeToSnapshot keeps vector anchors and graph traversal inside the
+// filtered snapshot. Unfiltered recall keeps its existing behavior.
+func (c *recallCache) scopeToSnapshot() {
+	c.scoped = true
+	maps.DeleteFunc(c.similarities, func(id string, _ float64) bool { return c.insights[id] == nil })
+}
+
 // transitionsFor keeps the complete intent-ranked neighborhood, as upstream
 // requires before applying the per-anchor visit budget. Query and intent are
 // fixed for this cache, so both ordering and deltas can be reused across anchors.
@@ -42,6 +53,9 @@ func (c *recallCache) transitionsFor(id string) ([]recallTransition, error) {
 		return nil, err // Failed reads may be retried by another anchor.
 	}
 	transitions := rankRecallTransitions(id, edges, c.weights, c.similarities)
+	if c.scoped {
+		transitions = slices.DeleteFunc(transitions, func(t recallTransition) bool { return c.insights[t.id] == nil })
+	}
 	c.transitions[id] = transitions // Retain empty neighborhoods too.
 	return transitions, nil
 }

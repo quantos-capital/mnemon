@@ -104,7 +104,7 @@ while the service runs. No old data needs conversion.
 | Socket operation | Request | Response |
 |---|---|---|
 | `native.search` | `query`, optional `limit` | Native scored insights using the existing keyword algorithm. |
-| `native.recall` | `query`, optional `limit`, `intent`, `basic`, `category`, `source` | Existing full recall response, or basic recall results. Smart recall retains existing category/source behavior. |
+| `native.recall` | `query`, optional `limit`, `intent`, `basic`, `category`, `source` | Existing full recall response, or basic recall results. Both modes return only insights that match `category` and `source`. |
 | `native.show` | `id` | Full existing insight. |
 | `memory.write` | `text`, optional `id`, `source`, `at`, `scope`, `workspaceId`, `sessionId` | Committed revision, original-document reference and block references. |
 | `memory.writeConversation` | `messages` (`role`, `content`, optional RFC 3339 `at`), `sessionId`, optional `id`, `source`, `scope`, `workspaceId` | Same as `memory.write`. |
