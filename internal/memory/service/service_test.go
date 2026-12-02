@@ -27,7 +27,7 @@ func TestNativeServiceParityAndExternalWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	all, _ := db.GetAllActiveInsights()
-	want, err := search.IntentAwareRecallFrom(db, all, "Redis", nil, graph.ExtractEntitiesIndexed("Redis", store.KnownEntities(all)), 10, nil)
+	want, err := search.IntentAwareRecallFrom(db, all, "Redis", nil, graph.ExtractEntitiesIndexed("Redis", store.KnownEntities(all)), 10, nil, search.RecallFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,5 +65,32 @@ func TestNativeServiceParityAndExternalWrites(t *testing.T) {
 	encoded, _ := json.Marshal(value)
 	if len(encoded) == 0 {
 		t.Fatal("missing native object")
+	}
+}
+
+func TestNativeRecallAppliesCategoryAndSource(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "native"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now().UTC()
+	for _, ins := range []*model.Insight{
+		{ID: "wanted", Content: "Redis cache port", Category: model.CategoryFact, Source: "prod"},
+		{ID: "other-source", Content: "Redis cache port", Category: model.CategoryFact, Source: "sandbox"},
+		{ID: "other-category", Content: "Redis cache port", Category: model.CategoryDecision, Source: "prod"},
+	} {
+		ins.Importance, ins.Tags, ins.Entities, ins.CreatedAt, ins.UpdatedAt = 3, []string{}, []string{}, now, now
+		if err = db.InsertInsight(ins); err != nil {
+			t.Fatal(err)
+		}
+	}
+	value, err := New(db, nil).Dispatch(context.Background(), []byte(`{"operation":"native.recall","query":"Redis cache port","category":"fact","source":"prod"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := value.(search.RecallResponse).Results
+	if len(results) != 1 || results[0].Insight.ID != "wanted" {
+		t.Fatalf("smart native recall ignored category/source: %+v", results)
 	}
 }

@@ -132,14 +132,17 @@ func IntentAwareRecall(db *store.DB, query string, queryVec []float64,
 	if err != nil {
 		return RecallResponse{}, err
 	}
-	return IntentAwareRecallFrom(db, all, query, queryVec, queryEntities, limit, intentOverride)
+	return IntentAwareRecallFrom(db, all, query, queryVec, queryEntities, limit, intentOverride, RecallFilter{})
 }
 
 // IntentAwareRecallFrom is IntentAwareRecall over a caller-loaded snapshot of
 // the active insights, so a caller that already scanned them (for example to
-// build the known-entity set) does not scan the table twice.
+// build the known-entity set) does not scan the table twice. A non-empty
+// filter applies before anchor selection, and traversal cannot leave the
+// filtered snapshot and re-enter it through another node.
 func IntentAwareRecallFrom(db *store.DB, all []*model.Insight, query string, queryVec []float64,
-	queryEntities []string, limit int, intentOverride *Intent) (RecallResponse, error) {
+	queryEntities []string, limit int, intentOverride *Intent, filter RecallFilter) (RecallResponse, error) {
+	all = filterRecallInsights(all, filter)
 
 	// Step 1: Intent determination
 	var intent Intent
@@ -157,6 +160,9 @@ func IntentAwareRecallFrom(db *store.DB, all []*model.Insight, query string, que
 	// Cache only this query's scalar signals and ranked transitions it visits.
 	// Full vectors and token sets need not survive their first scoring pass.
 	cache := newRecallCache(db, all, queryVec, weights)
+	if filter.active() {
+		cache.scopeToSnapshot()
+	}
 	hasEmbeddings := len(cache.similarities) > 0
 
 	// Step 2: Multi-signal anchor selection via RRF

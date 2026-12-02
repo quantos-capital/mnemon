@@ -191,7 +191,7 @@ func TestRecallFromSnapshotPreservesTimeAnchorsAndInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := IntentAwareRecallFrom(db, all, "", nil, nil, 0, nil)
+	got, err := IntentAwareRecallFrom(db, all, "", nil, nil, 0, nil, RecallFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
