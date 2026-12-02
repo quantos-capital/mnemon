@@ -306,7 +306,6 @@ func captureStdout(t *testing.T, fn func()) string {
 		t.Fatalf("pipe stdout: %v", err)
 	}
 	os.Stdout = w
-	defer func() { os.Stdout = oldStdout }()
 
 	// Drain while fn writes: a Windows pipe buffer is a few KB, so a larger
 	// write blocks until it is read.
@@ -316,6 +315,13 @@ func captureStdout(t *testing.T, fn func()) string {
 	go func() {
 		data, readErr = io.ReadAll(r)
 		close(done)
+	}()
+	// If fn fails the test or panics, close the writer so the reader exits.
+	defer func() {
+		os.Stdout = oldStdout
+		_ = w.Close()
+		<-done
+		_ = r.Close()
 	}()
 
 	fn()
